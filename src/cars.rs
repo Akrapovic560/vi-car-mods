@@ -27,9 +27,16 @@ fn mentions(manifest: &str, marker: &str) -> bool {
     manifest.lines().any(|l| !l.starts_with('#') && l.to_ascii_lowercase().contains(&marker))
 }
 
-/// L'emulateur a-t-il charge un pack pour cette voiture ? (VIda : variable LARP_RPF_PATCH.)
-pub fn pack_loaded(car: &Car) -> bool {
+/// Le manifeste que l'emulateur lit : `LARP_RPF_PATCH`, sinon `cars\patches.txt` a cote de lui.
+fn manifest() -> Option<std::path::PathBuf> {
     std::env::var_os("LARP_RPF_PATCH")
+        .map(Into::into)
+        .or_else(|| Some(std::env::current_exe().ok()?.parent()?.join("cars").join("patches.txt")))
+}
+
+/// L'emulateur a-t-il un pack pour cette voiture ?
+pub fn pack_loaded(car: &Car) -> bool {
+    manifest()
         .and_then(|path| std::fs::read_to_string(path).ok())
         .is_some_and(|manifest| mentions(&manifest, car.marker))
 }
@@ -77,7 +84,7 @@ mod tests {
     fn the_m3_is_in_the_list() {
         let cars = list();
         assert_eq!(cars.len(), 1);
-        assert_eq!((cars[0].name, cars[0].model, cars[0].marker), ("BMW M3 G80", "cypher", "m3g80"));
+        assert_eq!((cars[0].name, cars[0].model, cars[0].marker), ("BMW M3 G80", "elegy", "m3g80"));
     }
 
     #[test]

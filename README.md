@@ -9,14 +9,34 @@ Solo uniquement, écrit en Rust.
 
 ## La voiture
 
-| Dans le menu | Modèle créé par le jeu | Apparence M3 |
+| Dans le menu | Modèle créé par le jeu | Apparence |
 |---|---|---|
-| BMW M3 G80 | Übermacht Cypher | **Pas encore convertie** |
+| BMW M3 G80 | Elegy (1990) | BMW M3 G80, avec le pack installé |
 
-**Aujourd'hui, cliquer sur « BMW M3 G80 » fait apparaître l'Übermacht Cypher d'origine.** Le modèle
-de la M3 demande un pack qui n'existe pas encore, et un émulateur capable de le charger (VODKA ne le
-fait pas). Le détail est dans [docs/M3.md](docs/M3.md). Le menu affiche « Modèle moddé chargé » quand
-un pack est actif.
+GTA VI n'a pas de véhicules « add-on » : la M3 **remplace l'apparence de l'Elegy**. Sans le pack, le menu
+fait apparaître l'Elegy d'origine.
+
+![La M3 convertie](docs/m3.png)
+
+*Rendu hors du jeu de la géométrie convertie. Les couleurs et les roues ne sont pas celles du jeu.*
+
+**Pas encore vérifié en jeu** : la conversion et le remplacement de lectures sont testés hors du jeu.
+
+## Installer la M3
+
+Jeu fermé, avec VODKA 0.7.3, Git, Python 3, Rust, les Build Tools C++ et le SDK Windows :
+
+1. Télécharge le [mod M3 G80](https://www.gta5-mods.com/vehicles/bmw-m3-g80-2022-add-on-tuning-lods-fivem-debadged-replace-eliominati).
+2. Clone ce dépôt, puis lance :
+
+```powershell
+git clone https://github.com/Akrapovic560/vi-car-mods
+cd vi-car-mods
+.\install.ps1 -Mod "chemin\vers\le-mod.zip" -Model m3g80
+```
+
+Le script convertit le mod, compile VODKA avec le remplacement de lectures et installe le tout (l'ancien
+`vodka.exe` est gardé). `.\install.ps1 -Uninstall` annule. Détails et limites : [convert/README.md](convert/README.md).
 
 ## Ce qu'il faut
 
@@ -24,7 +44,7 @@ un pack est actif.
 - [ViceHook](https://github.com/ACDevkit/Kerosene) déjà chargé par le jeu.
 - Développé pour ViceHook 0.3.2 et la version « Xbox Series 1.0.2.1 » du jeu.
 
-## Installer
+## Installer le menu
 
 1. Ouvre la [dernière release](https://github.com/Akrapovic560/vi-car-mods/releases/latest) et télécharge
    `vi-car-mods-launcher.exe`.

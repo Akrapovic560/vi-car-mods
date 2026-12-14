@@ -12,8 +12,13 @@ Les identifiants des fonctions du jeu et le calcul des clés de modèle viennent
 
 ## VIda-R34
 
-La méthode de remplacement de modèle décrite dans `docs/M3.md` vient du guide de
-[VIda-R34](https://github.com/Zelbrad/VIda-R34). Aucun de ses fichiers n'est inclus ici.
+La méthode de remplacement de modèle vient de [VIda-R34](https://github.com/Zelbrad/VIda-R34).
+`convert/gta5_to_elegy.py` appelle ses fonctions d'écriture de géométrie et reprend ses valeurs de
+matériaux et ses adresses. Ses fichiers ne sont pas inclus : `install.ps1` les télécharge.
+
+## VODKA et VIda LARP
+
+`vodka/rpf-patch.diff` est sous GPL-3.0 (voir [vodka/README.md](vodka/README.md)).
 
 ## BMW M3 G80
 

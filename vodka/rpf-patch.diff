@@ -1,0 +1,250 @@
+diff --git a/crates/larp-hle/src/modules/dstorage.rs b/crates/larp-hle/src/modules/dstorage.rs
+index 288395d..a889d28 100644
+--- a/crates/larp-hle/src/modules/dstorage.rs
++++ b/crates/larp-hle/src/modules/dstorage.rs
+@@ -159,7 +159,9 @@ extern "system" fn open_file(_: Factory, path: *const u16, iid: *const Guid, out
+     // SAFETY: a handle we just opened and nobody else owns.
+     let file = unsafe { std::fs::File::from_raw_handle(handle) };
+     let id = store::FileId::of(&name, &file);
+-    let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), File::new(file, id));
++    let mut state = File::new(file, id);
++    state.patched = rpf_patch::file_has_entries(&name);
++    let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), state);
+     put(out, file)
+ }
+ 
+@@ -284,6 +286,9 @@ struct File {
+     /// What the decoded-result store knows it by (`None`: its size and
+     /// time could not be read; nothing of it is stored).
+     id: Option<store::FileId>,
++    /// The file's name in lower case when the replacement manifest names
++    /// reads of it (`rpf_patch`); `None` otherwise.
++    patched: Option<String>,
+ }
+ 
+ impl File {
+@@ -296,6 +301,7 @@ impl File {
+             readers: Mutex::new(Vec::new()),
+             no_readers: AtomicBool::new(false),
+             id,
++            patched: None,
+         }
+     }
+ 
+@@ -1344,6 +1350,23 @@ fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRES
+     }
+     let bc = ((options & BCPACK) >> 1) as u8;
+     let size = request.destination_size as usize;
++    // A read the manifest names is served from its replacement file; the
++    // archive on disk is not touched, and the store is not asked or fed.
++    if options & MEMORY_SOURCE == 0 {
++        let patch_size = if options & (ZLIB | BCPACK) == 0 { request.source_size as usize } else { size };
++        if patch_size <= size
++            && let Some(patch) = rpf_patch::lookup(request, patch_size)
++        {
++            return stats::timed(Phase::Write, || {
++                into_destination(request, into, patch_size, |out| {
++                    out.copy_from_slice(&patch);
++                    Ok(patch_size)
++                })
++            })
++            .map(|()| Served::Plain)
++            .map_err(|hr| fail(hr, "rpf_patch"));
++        }
++    }
+     if options & (ZLIB | BCPACK) == 0 {
+         if request.source_size > request.destination_size {
+             return Err(fail(E_INVALIDARG, "source larger than destination"));
+@@ -1430,6 +1453,144 @@ fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRES
+     Ok(Served::Decoded)
+ }
+ 
++/// Read replacement (`LARP_RPF_PATCH=<manifest.txt>`; off when unset).
++/// The manifest is the one VIctory's `VICTORY_RPF_PATCH` reads: each line
++/// not empty and not starting with `#` is tab-separated
++/// `<file_suffix>\t<offset_hex>\t<size_dec>\t<replacement_path>`. A read of
++/// a file whose name ends with the suffix, at that offset, producing that
++/// many bytes (a plain read's source size, a compressed one's destination
++/// size), is answered with the replacement file's bytes as they are. A
++/// relative replacement path is taken from the manifest's own folder, so a
++/// car's folder (manifest and files) works wherever it is unpacked.
++mod rpf_patch {
++    use super::{File, HashMap, Instance, MEMORY_SOURCE, OnceLock, Request};
++    use std::path::PathBuf;
++
++    struct Entry {
++        suffix: String,
++        path: PathBuf,
++    }
++
++    /// Entries by `(offset, size)`.
++    type Table = HashMap<(u64, usize), Vec<Entry>>;
++
++    fn parse_line(line: &str) -> Option<((u64, usize), Entry)> {
++        let line = line.trim();
++        if line.is_empty() || line.starts_with('#') {
++            return None;
++        }
++        let mut parts = line.split('\t');
++        let suffix = parts.next()?.trim().to_ascii_lowercase();
++        let offset = parts.next()?.trim();
++        let offset = offset.strip_prefix("0x").or_else(|| offset.strip_prefix("0X")).unwrap_or(offset);
++        let offset = u64::from_str_radix(offset, 16).ok()?;
++        let size = parts.next()?.trim().parse().ok()?;
++        let path = PathBuf::from(parts.next()?.trim());
++        (!suffix.is_empty()).then_some(((offset, size), Entry { suffix, path }))
++    }
++
++    /// `path` as read from the manifest at `manifest`: a relative one from
++    /// the manifest's folder.
++    fn resolve(manifest: &std::path::Path, path: PathBuf) -> PathBuf {
++        match manifest.parent() {
++            Some(dir) if path.is_relative() => dir.join(path),
++            _ => path,
++        }
++    }
++
++    /// `LARP_RPF_PATCH`, or else `cars\patches.txt` beside the program.
++    fn manifest() -> Option<std::ffi::OsString> {
++        if let Some(path) = std::env::var_os("LARP_RPF_PATCH") {
++            return Some(path);
++        }
++        let beside = std::env::current_exe().ok()?.parent()?.join("cars").join("patches.txt");
++        beside.is_file().then(|| beside.into_os_string())
++    }
++
++    fn table() -> Option<&'static Table> {
++        static TABLE: OnceLock<Option<Table>> = OnceLock::new();
++        TABLE
++            .get_or_init(|| {
++                let manifest = manifest()?;
++                let text = match std::fs::read_to_string(&manifest) {
++                    Ok(text) => text,
++                    Err(error) => {
++                        tracing::warn!(path = ?manifest, %error, "LARP_RPF_PATCH: the manifest could not be read; no read is replaced");
++                        return None;
++                    }
++                };
++                let mut table = Table::new();
++                let mut entries = 0;
++                for (key, mut entry) in text.lines().filter_map(parse_line) {
++                    entry.path = resolve(std::path::Path::new(&manifest), entry.path);
++                    table.entry(key).or_default().push(entry);
++                    entries += 1;
++                }
++                tracing::info!(path = ?manifest, entries, "LARP_RPF_PATCH: reads the manifest names are replaced (the archives on disk are not touched)");
++                (!table.is_empty()).then_some(table)
++            })
++            .as_ref()
++    }
++
++    /// `Some(name in lower case)` when an entry's suffix matches `name`.
++    pub(super) fn file_has_entries(name: &str) -> Option<String> {
++        let table = table()?;
++        let lower = name.to_ascii_lowercase().replace('/', "\\");
++        table
++            .values()
++            .flatten()
++            .any(|e| lower.ends_with(&e.suffix))
++            .then_some(lower)
++    }
++
++    /// The replacement for `request`, `size` bytes, if the manifest names it.
++    pub(super) fn lookup(request: &Request, size: usize) -> Option<Vec<u8>> {
++        if request.options & MEMORY_SOURCE != 0 {
++            return None;
++        }
++        let table = table()?;
++        // SAFETY: a file object we created; the title keeps it open until the
++        // request completes.
++        let name = unsafe { &*request.source.cast::<Instance<File>>() }.state.patched.as_deref()?;
++        let entry = table.get(&(request.offset, size))?.iter().find(|e| name.ends_with(&e.suffix))?;
++        match std::fs::read(&entry.path) {
++            Ok(bytes) if bytes.len() == size => {
++                tracing::info!(file = name, offset = format_args!("{:#x}", request.offset), size, patch = %entry.path.display(), "LARP_RPF_PATCH: read replaced");
++                Some(bytes)
++            }
++            Ok(bytes) => {
++                tracing::warn!(patch = %entry.path.display(), got = bytes.len(), expected = size, "LARP_RPF_PATCH: replacement has the wrong size; the archive's bytes are read");
++                None
++            }
++            Err(error) => {
++                tracing::warn!(patch = %entry.path.display(), %error, "LARP_RPF_PATCH: replacement could not be read; the archive's bytes are read");
++                None
++            }
++        }
++    }
++
++    #[cfg(test)]
++    mod tests {
++        #[test]
++        fn a_manifest_line_parses_like_victorys() {
++            let (key, entry) = super::parse_line("levels.rpf\t0x1139f54010\t393216\tD:\\x\\a.bin").unwrap();
++            assert_eq!(key, (0x1139f54010, 393216));
++            assert_eq!(entry.suffix, "levels.rpf");
++            assert!(super::parse_line("# comment").is_none());
++            assert!(super::parse_line("").is_none());
++            assert!(super::parse_line("levels.rpf\tzz\t1\tx").is_none());
++        }
++
++        #[test]
++        fn a_relative_path_is_taken_from_the_manifests_folder() {
++            use std::path::{Path, PathBuf};
++            let manifest = Path::new("C:\\cars\\r34\\patches.txt");
++            assert_eq!(super::resolve(manifest, PathBuf::from("car\\a.bin")), PathBuf::from("C:\\cars\\r34\\car\\a.bin"));
++            assert_eq!(super::resolve(manifest, PathBuf::from("D:\\x\\a.bin")), PathBuf::from("D:\\x\\a.bin"));
++        }
++    }
++}
++
+ /// The store's name for a request's file (none for a memory source).
+ fn file_id(request: &Request) -> Option<&store::FileId> {
+     if request.options & MEMORY_SOURCE != 0 {
+@@ -2624,6 +2785,47 @@ mod queue_tests {
+ 
+     /// A file read whose range runs past the file's end fails with
+     /// `END_OF_FILE` before the request's size is allocated.
++    /// Run alone (the manifest is read once per process):
++    /// `cargo test -p larp-hle rpf_patch_replaces -- --ignored`
++    #[test]
++    #[ignore]
++    fn rpf_patch_replaces_the_bytes_of_a_read() {
++        let dir = std::env::temp_dir().join(format!("larp-rpf-patch-{}", std::process::id()));
++        std::fs::create_dir_all(dir.join("car")).unwrap();
++        let archive = dir.join("levels.rpf");
++        std::fs::write(&archive, b"0123456789").unwrap();
++        std::fs::write(dir.join("car/new.bin"), b"ABCD").unwrap();
++        let manifest = dir.join("patches.txt");
++        std::fs::write(&manifest, "# test\nlevels.rpf\t0x2\t4\tcar/new.bin\n").unwrap();
++        // SAFETY: the only test of this process.
++        unsafe { std::env::set_var("LARP_RPF_PATCH", &manifest) };
++
++        let mut state = File::new(std::fs::File::open(&archive).unwrap(), None);
++        state.patched = rpf_patch::file_has_entries(&archive.to_string_lossy());
++        assert!(state.patched.is_some());
++        let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), state);
++        let mut out = [0u8; 4];
++        let plain = Request {
++            destination: out.as_mut_ptr().cast(),
++            source: file.cast_const(),
++            offset: 2,
++            ..test_req(4, 0)
++        };
++        assert!(matches!(execute(&plain, Some(&Destination::Title)), Ok(Served::Plain)));
++        assert_eq!(&out, b"ABCD");
++        // A compressed read is matched by the size it produces.
++        out = [0; 4];
++        let packed = Request { options: ZLIB, source_size: 3, destination: out.as_mut_ptr().cast(), ..plain };
++        assert!(matches!(execute(&packed, Some(&Destination::Title)), Ok(Served::Plain)));
++        assert_eq!(&out, b"ABCD");
++        // Another place of the archive is read as it is.
++        let other = Request { offset: 6, destination: out.as_mut_ptr().cast(), ..plain };
++        assert!(execute(&other, Some(&Destination::Title)).is_ok());
++        assert_eq!(&out, b"6789");
++        release::<File>(file.cast());
++        std::fs::remove_dir_all(&dir).unwrap();
++    }
++
+     #[test]
+     fn a_past_eof_file_read_fails_without_allocating_source_size() {
+         let path = std::env::temp_dir().join(format!("larp-dstorage-eof-{}.bin", std::process::id()));
