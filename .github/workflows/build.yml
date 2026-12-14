@@ -1,0 +1,61 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        run: cargo test --release --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package
+        shell: bash
+        run: |
+          mkdir dist
+          cp target/release/vi_car_mods.dll target/release/vi-car-mods-launcher.exe LICENSE THIRD-PARTY-NOTICES.md README.md dist/
+          cd dist
+          sha256sum vi_car_mods.dll vi-car-mods-launcher.exe | sed 's/ \*/  /' > SHA256SUMS
+          7z a vi-car-mods.zip vi_car_mods.dll vi-car-mods-launcher.exe LICENSE THIRD-PARTY-NOTICES.md README.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vi-car-mods
+          path: dist/
+
+  # Seul ce travail a le droit d'ecrire dans le depot.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: vi-car-mods
+          path: dist/
+
+      - name: Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "le tag ne correspond pas a la version $version de Cargo.toml"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" dist/vi-car-mods.zip dist/vi_car_mods.dll dist/vi-car-mods-launcher.exe dist/SHA256SUMS \
+            --title "VI Car Mods $GITHUB_REF_NAME" --generate-notes

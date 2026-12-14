@@ -1,0 +1,12 @@
+/target
+*.old
+*.new
+# Jamais de fichiers du jeu ni de mods tiers dans le depot
+*.rpf
+*.yft
+*.ytd
+*.bin
+*.zip
+*.rar
+*.7z
+/packs
