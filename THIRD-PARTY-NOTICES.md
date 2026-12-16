@@ -13,8 +13,9 @@ Les identifiants des fonctions du jeu et le calcul des clés de modèle viennent
 ## VIda-R34
 
 La méthode de remplacement de modèle vient de [VIda-R34](https://github.com/Zelbrad/VIda-R34).
-`convert/gta5_to_elegy.py` appelle ses fonctions d'écriture de géométrie et reprend ses valeurs de
-matériaux et ses adresses. Ses fichiers ne sont pas inclus : `install.ps1` les télécharge.
+`convert/gta5_to_elegy.py` et `convert/gta5_to_manchez.py` appellent ses fonctions d'écriture de
+géométrie ; le premier reprend ses valeurs de matériaux et ses adresses, le second ses numéros de
+matériaux. Ses fichiers ne sont pas inclus : `install.ps1` les télécharge.
 
 ## VODKA et VIda LARP
 
@@ -24,6 +25,12 @@ matériaux et ses adresses. Ses fichiers ne sont pas inclus : `install.ps1` les 
 
 Le [mod BMW M3 G80 d'ElioMinati](https://www.gta5-mods.com/vehicles/bmw-m3-g80-2022-add-on-tuning-lods-fivem-debadged-replace-eliominati)
 n'est **pas** inclus : son auteur interdit de le remettre en ligne ailleurs.
+
+## Honda X-ADV 750 (2025)
+
+Le [mod X-ADV 750 de galen_](https://www.gta5-mods.com/vehicles/2025-honda-x-adv-750-add-on-tuning)
+n'est **pas** inclus, ni ses fichiers convertis : chacun le télécharge et le convertit chez lui (seule une
+image de rendu hors du jeu illustre le README).
 
 ## Licence de Kerosene
 

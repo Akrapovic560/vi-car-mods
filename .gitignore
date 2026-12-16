@@ -10,3 +10,4 @@
 *.rar
 *.7z
 /packs
+__pycache__/

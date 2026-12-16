@@ -1,35 +1,51 @@
-# Mettre une voiture GTA V dans GTA VI
+# Mettre un véhicule GTA V dans GTA VI
 
 ```powershell
-.\install.ps1 -Mod "chemin\vers\le-mod.zip" -Model m3g80
+.\install.ps1 -Mod "chemin\vers\le-mod.zip" -Model m3g80          # voiture, sur l'Elegy '90
+.\install.ps1 -Mod "chemin\vers\le-mod.7z"  -Model 25xadv750      # moto, sur la Manchez
 ```
 
 Il faut : GTA VI « Xbox 1.0.2.1 » avec VODKA 0.7.3, Git, Python 3, Rust, les Build Tools C++ de
-Visual Studio et le SDK Windows. Le jeu fermé. `.\install.ps1 -Uninstall` remet tout comme avant.
+Visual Studio et le SDK Windows (et 7-Zip pour un mod en `.7z`). Le jeu fermé.
+
+Chaque pack va dans son dossier, `VODKA\cars\<modele>\` ; le script écrit `VODKA\cars\patches.txt`, la
+liste de tous les packs installés, que lit l'émulateur. `.\install.ps1 -Remove <modele>` retire un pack,
+`.\install.ps1 -Uninstall` remet tout comme avant. Un autre modèle que ceux du menu : ajoute
+`-Replace elegy` (voiture) ou `-Replace manchez` (moto).
 
 ## Ce que fait le script
 
-1. **Convertit la voiture** (`gta5_to_elegy.py`) : lit le `.yft` du mod, classe chaque triangle
-   (peinture, vitres, feux, habitacle, moteur...), le met à l'échelle de l'Elegy '90 et l'écrit dans
-   les blocs de géométrie de celle-ci. `levels.rpf` est seulement lu.
+1. **Convertit le véhicule**. `levels.rpf` est seulement lu.
+   - Voiture (`gta5_to_elegy.py`) : lit le `.yft` du mod, classe chaque triangle (peinture, vitres, feux,
+     habitacle, moteur...), le met à l'échelle de l'Elegy '90 et l'écrit dans les blocs de celle-ci.
+   - Moto (`gta5_to_manchez.py`) : lit le mod (`dlc.rpf`, dossier, `.zip` ou `.7z` ; `rpf7.py` et
+     `gta5.py` lisent les archives et le `.yft`), pose la moto **à sa taille réelle** sur la Manchez
+     (essieux à la même hauteur), dessine **ses propres roues** à la place de celles du jeu, place l'axe
+     de direction, le pivot du bras oscillant, les feux et la selle passager sur ceux de la moto
+     (`host6.py` modifie les trois copies du squelette), et remplit les trois niveaux de détail.
 2. **Compile VODKA** avec le remplacement de lectures de VIda LARP (`vodka/rpf-patch.diff`).
-3. **Installe** ce `vodka.exe` (l'original est gardé sous `vodka.exe.original`) et le pack dans
-   `VODKA\cars\`.
+3. **Installe** ce `vodka.exe` (l'original est gardé sous `vodka.exe.original`) et le pack.
 
-Le rendu hors du jeu : `python render.py <pack> <VIda-R34\tools> image.png`.
+Rendus hors du jeu :
+`python render.py <pack> <VIda-R34\tools> image.png` (voiture) et
+`python render_bike.py <pack> <VIda-R34\tools> image.png [braquage en degres]` (moto).
 
 ## Limites
 
-- **Toutes les Elegy** du jeu prennent l'apparence de la voiture, même dans la circulation.
-- **Une seule voiture** à la fois.
-- **Pas les textures du mod** : matériaux de GTA VI, couleur de peinture choisie par le jeu, pas de logos.
-- Roues, pneus, physique, son et plaque sont ceux de l'Elegy. Deux portes seulement s'animent.
-- Portes, capot et coffre peuvent mal s'animer : leurs charnières sont celles de l'Elegy.
-- Le mod doit fournir des `.yft` libres (dossier FiveM, par exemple), pas seulement un `dlc.rpf`.
-- Testé avec la M3 G80 d'ElioMinati. Une autre voiture peut demander des retouches.
+- **Tous** les véhicules du modèle remplacé (Elegy, Manchez) prennent la nouvelle apparence, même
+  dans la circulation. Un seul pack par modèle du jeu.
+- **Pas les textures du mod** : matériaux de GTA VI (noir mat, chrome, caoutchouc, peinture...),
+  couleur de peinture choisie par le jeu, pas de logos ni de plaque.
+- Physique, son et animations du pilote sont ceux du véhicule remplacé.
+- Voiture : roues et pneus de l'Elegy ; deux portes seulement s'animent, avec les charnières de l'Elegy.
+- Moto : la position du pilote est celle de la Manchez (moto de cross). Assise et poignées tombent à
+  2-3 cm près sur le X-ADV, mais les pieds descendent vers des cale-pieds de cross, plus bas que le
+  plancher du X-ADV. Les pneus sont agrandis de 10 % (avant) et 8 % (arrière) pour toucher le sol avec
+  la physique de la Manchez. Le phare de la Manchez est sur la fourche : la lumière tourne avec le guidon.
+- Testé avec la M3 G80 d'ElioMinati et le X-ADV 750 2025. Un autre véhicule peut demander des retouches.
 - Une mise à jour de VODKA remplace `vodka.exe` : relance le script (il faut alors adapter `$VodkaTag`).
 
-## Si la voiture n'apparaît pas
+## Si le véhicule n'apparaît pas
 
 Au lancement, le journal de VODKA doit contenir `LARP_RPF_PATCH: reads the manifest names are replaced`,
-puis des `read replaced` quand une Elegy se charge.
+puis des `read replaced` quand le véhicule se charge.

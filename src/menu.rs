@@ -113,7 +113,7 @@ impl Menu {
         rect(X, Y, W, HEADER, HEAD);
         rect(X, Y, W, 0.003, ACCENT);
         text("CAR MODS", X + 0.012, Y + 0.012, 0.024, TEXT, 0);
-        text("Voitures", X + 0.012, Y + 0.039, 0.016, ACCENT, 0);
+        text("Véhicules", X + 0.012, Y + 0.039, 0.016, ACCENT, 0);
         for (i, car) in cars.iter().enumerate() {
             let y = row_top(i);
             if i == self.selected {
@@ -180,7 +180,7 @@ mod tests {
         let Some(folder) = std::env::var_os("SHOWCASE").map(std::path::PathBuf::from) else { return };
         let menu = open();
         menu.draw(&crate::cars::list(), &[false]);
-        let mut film = Film::new((24, 36, 560, 270));
+        let mut film = Film::new((24, 36, 560, 300));
         film.shoot(&take(), Some(start_cursor()));
         film.png(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(folder).join("menu.png"));
     }

@@ -81,10 +81,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_m3_is_in_the_list() {
+    fn the_m3_then_the_x_adv() {
         let cars = list();
-        assert_eq!(cars.len(), 1);
+        assert_eq!(cars.len(), 2);
         assert_eq!((cars[0].name, cars[0].model, cars[0].marker), ("BMW M3 G80", "elegy", "m3g80"));
+        assert_eq!((cars[1].name, cars[1].model, cars[1].marker), ("Honda X-ADV 750", "manchez", "25xadv750"));
     }
 
     #[test]
@@ -98,5 +99,8 @@ mod tests {
     fn a_pack_is_recognised_by_its_manifest() {
         assert!(mentions("# x\nlevels.rpf\t0x1\t2\tcypher_M3G80_gpu0.bin", "m3g80"));
         assert!(!mentions("# pack m3g80 desactive\nlevels.rpf\t0x1\t2\telegy_r34.bin", "m3g80"));
+        // manifeste de plusieurs packs (install.ps1) : chemins prefixes par le dossier du pack
+        let both = "# VI Car Mods\nlevels.rpf\t0x1\t2\tm3g80\\car\\a.bin\nlevels.rpf\t0x3\t4\t25xadv750\\bike\\b.bin";
+        assert!(mentions(both, "m3g80") && mentions(both, "25xadv750"));
     }
 }

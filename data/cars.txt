@@ -1,4 +1,5 @@
-# Une voiture par ligne : nom affiche|modele du jeu|nom de ce modele pour le joueur|marqueur du pack
+# Un vehicule par ligne : nom affiche|modele du jeu|nom de ce modele pour le joueur|marqueur du pack
 # Le modele du jeu est celui qui apparait ; un pack (voir convert/README.md) remplace son apparence.
 # Le marqueur est un texte present dans le patches.txt du pack.
 BMW M3 G80|elegy|Elegy (1990)|m3g80
+Honda X-ADV 750|manchez|Manchez|25xadv750

@@ -1,42 +1,55 @@
 # VI Car Mods
 
-Appuie sur **F3** dans GTA VI, clique sur une voiture : tu es au volant, moteur allumé.
+Appuie sur **F3** dans GTA VI, clique sur un véhicule : tu es au volant, moteur allumé.
 Solo uniquement, écrit en Rust.
 
 ![Menu](docs/menu.png)
 
 *Image dessinée par le code du menu sur un fond uni, ce n'est pas une capture du jeu.*
 
-## La voiture
+## Les véhicules
 
 | Dans le menu | Modèle créé par le jeu | Apparence |
 |---|---|---|
-| BMW M3 G80 | Elegy (1990) | BMW M3 G80, avec le pack installé |
+| BMW M3 G80 | Elegy (1990) | BMW M3 G80, avec son pack installé |
+| Honda X-ADV 750 | Manchez | Honda X-ADV 750 (2025), avec son pack installé |
 
-GTA VI n'a pas de véhicules « add-on » : la M3 **remplace l'apparence de l'Elegy**. Sans le pack, le menu
-fait apparaître l'Elegy d'origine.
+GTA VI n'a pas de véhicules « add-on » : la M3 **remplace l'apparence de l'Elegy**, le X-ADV **celle de
+la Manchez**. Sans le pack, le menu fait apparaître le véhicule d'origine.
 
 ![La M3 convertie](docs/m3.png)
 
-*Rendu hors du jeu de la géométrie convertie. Les couleurs et les roues ne sont pas celles du jeu.*
+![Le X-ADV converti](docs/xadv.png)
+
+*Rendus hors du jeu de la géométrie convertie, couleurs de démonstration. En jeu, les matériaux et la
+couleur de peinture sont ceux de GTA VI.*
+
+Le X-ADV est à sa taille réelle, avec ses roues, sa direction (axe et chasse du X-ADV) et son bras
+oscillant ; selle et poignées tombent à 2-3 cm de celles de la Manchez. Physique, son et position du
+pilote restent ceux de la Manchez (moto de cross) : les pieds du pilote descendent plus bas que le
+plancher du X-ADV. Toutes les limites : [convert/README.md](convert/README.md).
 
 **Pas encore vérifié en jeu** : la conversion et le remplacement de lectures sont testés hors du jeu.
 
-## Installer la M3
+## Installer un véhicule
 
-Jeu fermé, avec VODKA 0.7.3, Git, Python 3, Rust, les Build Tools C++ et le SDK Windows :
+Jeu fermé, avec VODKA 0.7.3, Git, Python 3, Rust, les Build Tools C++, le SDK Windows (et 7-Zip pour le
+X-ADV) :
 
-1. Télécharge le [mod M3 G80](https://www.gta5-mods.com/vehicles/bmw-m3-g80-2022-add-on-tuning-lods-fivem-debadged-replace-eliominati).
+1. Télécharge le mod : [M3 G80](https://www.gta5-mods.com/vehicles/bmw-m3-g80-2022-add-on-tuning-lods-fivem-debadged-replace-eliominati)
+   ou [X-ADV 750](https://www.gta5-mods.com/vehicles/2025-honda-x-adv-750-add-on-tuning).
 2. Clone ce dépôt, puis lance :
 
 ```powershell
 git clone https://github.com/Akrapovic560/vi-car-mods
 cd vi-car-mods
 .\install.ps1 -Mod "chemin\vers\le-mod.zip" -Model m3g80
+.\install.ps1 -Mod "chemin\vers\2025 Honda X-ADV 750.7z" -Model 25xadv750
 ```
 
-Le script convertit le mod, compile VODKA avec le remplacement de lectures et installe le tout (l'ancien
-`vodka.exe` est gardé). `.\install.ps1 -Uninstall` annule. Détails et limites : [convert/README.md](convert/README.md).
+Le script convertit le mod, compile VODKA avec le remplacement de lectures et installe le pack à côté
+des autres (l'ancien `vodka.exe` est gardé). `.\install.ps1 -Remove 25xadv750` retire un pack,
+`.\install.ps1 -Uninstall` annule tout.
 
 ## Ce qu'il faut
 
@@ -63,10 +76,10 @@ dans un autre processus. Le code est ici et les releases sont construites par
 |---|---|
 | Ouvrir ou fermer le menu | **F3** |
 | Choisir | Souris, ou flèches haut et bas |
-| Monter dans la voiture | Clic gauche, ou **Entrée** |
+| Monter dans le véhicule | Clic gauche, ou **Entrée** |
 | Fermer | **Retour**, **Échap** ou clic en dehors |
 
-À pied, la voiture apparaît sur toi. Si tu conduis déjà, elle apparaît 6 m devant.
+À pied, le véhicule apparaît sur toi. Si tu conduis déjà, il apparaît 6 m devant.
 
 Si [VI Context Menu](https://github.com/Akrapovic560/vi-context-menu) est injecté avant, la caméra peut
 bouger avec la souris pendant que ce menu est ouvert.
@@ -96,7 +109,8 @@ cargo test --release
 cargo build --release
 ```
 
-Ajouter une voiture : une ligne dans [data/cars.txt](data/cars.txt).
+Ajouter un véhicule : une ligne dans [data/cars.txt](data/cars.txt), et son pack (voir
+[convert/README.md](convert/README.md)).
 
 Publier une mise à jour : augmente `version` dans `Cargo.toml`, lance `cargo build` (pour
 `Cargo.lock`), committe, puis pousse un tag `vX.Y.Z`. Actions teste, construit et publie la release.
@@ -104,4 +118,4 @@ Publier une mise à jour : augmente `version` dans `Cargo.toml`, lance `cargo bu
 ## Licence
 
 [MIT](LICENSE). Crédits dans [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Projet sans lien avec
-Rockstar Games, Take-Two Interactive ou BMW.
+Rockstar Games, Take-Two Interactive, BMW ou Honda.
