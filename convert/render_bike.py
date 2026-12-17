@@ -61,9 +61,22 @@ def triangles(ib):
     return t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
 
 
-COLOURS = {"body": (40, 40, 44), "tyre": (20, 20, 20), "paint": (200, 200, 205), "seat": (95, 60, 40),
-           "lamp_rear": (230, 30, 30), "lamp_front": (255, 245, 190), "drl": (255, 255, 255),
+COLOURS = {"lamp_rear": (230, 30, 30), "lamp_front": (255, 245, 190), "drl": (255, 255, 255),
            "glass": (150, 200, 225), "mirror": (150, 200, 225)}
+# dessins opaques : couleur de demonstration par numero de materiau (slot 1)
+MATERIALS = {bike.PAINT: (200, 200, 205), bike.BLACK: (45, 45, 50), bike.RUBBER: (18, 18, 18),
+             bike.GUNMETAL: (95, 95, 100), bike.CHROME: (200, 200, 210), bike.DISC: (150, 150, 150),
+             bike.FORK: (205, 160, 60), bike.SEAT: (95, 60, 40)}
+
+
+def colours_of(name, vb, t):
+    if name in COLOURS:
+        return np.tile(COLOURS[name], (len(t), 1))
+    slots, nv = host6.vb_slots(gpu, vb)
+    mat = np.frombuffer(gpu, np.uint8, nv * 4, vb + slots[1][0]).reshape(-1, 4)[:, 3]
+    return np.array([MATERIALS.get(int(m), (255, 0, 255)) for m in mat[t[:, 0]]])
+
+
 steered = set(skel.subtree(skel.index("wheel_turn_lf")))
 turn = skel.world(skel.index("wheel_turn_lf"))
 axis, pivot = turn[2, :3] / np.linalg.norm(turn[2, :3]), turn[3, :3]
@@ -78,7 +91,7 @@ for name, (vb, ib) in bike.HI.items():
     P[move] = (P[move] - pivot) @ R.T + pivot
     t = triangles(ib)
     tris.append(P[t])
-    colours.append(np.tile(COLOURS[name], (len(t), 1)))
+    colours.append(colours_of(name, vb, t))
 tris, colours = np.concatenate(tris), np.concatenate(colours)
 # sol de la Manchez (pneus de la physique) et silhouette du pilote (assise, poignees)
 g = -0.167 - bike.HOST_TYRE[0]

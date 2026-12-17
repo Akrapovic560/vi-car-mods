@@ -43,6 +43,8 @@ impl Spawner {
         };
         api.call(SET_ENTITY_VISIBLE, &[E(vehicle), I(1)]);
         api.call(SET_VEHICLE_ON_GROUND_PROPERLY, &[E(vehicle), I(0), I(0), I(0)]);
+        // Sortie de concession : pas de poussiere (le jeu en met au hasard)
+        api.call(SET_VEHICLE_DIRT_LEVEL, &[E(vehicle), I(0.0f32.to_bits() as u64)]);
         // La creation a pris quelques images : on relit le personnage.
         let ped = api.call(PLAYER_PED_ID, &[]);
         api.call(SET_PED_INTO_VEHICLE, &[E(ped), E(vehicle), I(DRIVER)]);

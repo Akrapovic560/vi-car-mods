@@ -23,6 +23,11 @@ liste de tous les packs installés, que lit l'émulateur. `.\install.ps1 -Remove
      (essieux à la même hauteur), dessine **ses propres roues** à la place de celles du jeu, place l'axe
      de direction, le pivot du bras oscillant, les feux et la selle passager sur ceux de la moto
      (`host6.py` modifie les trois copies du squelette), et remplit les trois niveaux de détail.
+     Phare, feu de jour et clignotants avant sont rattachés au châssis : comme sur le X-ADV, ils restent
+     dans le carénage quand le guidon tourne. Chaque pièce prend un matériau du jeu d'après sa texture
+     (pneus en caoutchouc, fourche dorée, chrome, disques, catadioptres orange et rouges, écran noir
+     brillant), pris sur un sommet du même dessin de la Manchez : un même numéro de matériau ne rend pas
+     pareil d'un dessin à l'autre.
 2. **Compile VODKA** avec le remplacement de lectures de VIda LARP (`vodka/rpf-patch.diff`).
 3. **Installe** ce `vodka.exe` (l'original est gardé sous `vodka.exe.original`) et le pack.
 
@@ -35,13 +40,13 @@ Rendus hors du jeu :
 - **Tous** les véhicules du modèle remplacé (Elegy, Manchez) prennent la nouvelle apparence, même
   dans la circulation. Un seul pack par modèle du jeu.
 - **Pas les textures du mod** : matériaux de GTA VI (noir mat, chrome, caoutchouc, peinture...),
-  couleur de peinture choisie par le jeu, pas de logos ni de plaque.
+  couleur de peinture choisie par le jeu, pas de logos. Le X-ADV a une plaque nue (la Manchez n'en a pas).
 - Physique, son et animations du pilote sont ceux du véhicule remplacé.
 - Voiture : roues et pneus de l'Elegy ; deux portes seulement s'animent, avec les charnières de l'Elegy.
 - Moto : la position du pilote est celle de la Manchez (moto de cross). Assise et poignées tombent à
   2-3 cm près sur le X-ADV, mais les pieds descendent vers des cale-pieds de cross, plus bas que le
   plancher du X-ADV. Les pneus sont agrandis de 10 % (avant) et 8 % (arrière) pour toucher le sol avec
-  la physique de la Manchez. Le phare de la Manchez est sur la fourche : la lumière tourne avec le guidon.
+  la physique de la Manchez. La béquille n'est pas animée : celle du mod fait partie du châssis.
 - Testé avec la M3 G80 d'ElioMinati et le X-ADV 750 2025. Un autre véhicule peut demander des retouches.
 - Une mise à jour de VODKA remplace `vodka.exe` : relance le script (il faut alors adapter `$VodkaTag`).
 

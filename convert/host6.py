@@ -144,6 +144,15 @@ class Skeleton:
             todo.extend(self.children(b))
         return out
 
+    def reparent(self, i, p):
+        """Rattache l'os i a l'os p (table des parents et fiche de l'os). Sa matrice monde est a redonner a
+        set_worlds. p doit venir avant i : le jeu calcule les os dans l'ordre."""
+        if not 0 <= p < i:
+            raise ValueError("le nouveau parent doit preceder l'os")
+        self.parent[i] = p
+        struct.pack_into("<h", self.buf, self.par_off + 2 * i, p)
+        struct.pack_into("<h", self.buf, self.entry(i) + 0x46, p)
+
     def set_worlds(self, worlds):
         """Nouvelles matrices monde {os: 4x4} ; les autres os gardent leur matrice locale.
         Ecrit DEF, INV et la pose par defaut (quaternion, translation, echelle) de l'os."""

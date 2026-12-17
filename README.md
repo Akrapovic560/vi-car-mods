@@ -24,8 +24,9 @@ la Manchez**. Sans le pack, le menu fait apparaître le véhicule d'origine.
 *Rendus hors du jeu de la géométrie convertie, couleurs de démonstration. En jeu, les matériaux et la
 couleur de peinture sont ceux de GTA VI.*
 
-Le X-ADV est à sa taille réelle, avec ses roues, sa direction (axe et chasse du X-ADV) et son bras
-oscillant ; selle et poignées tombent à 2-3 cm de celles de la Manchez. Physique, son et position du
+Le X-ADV est à sa taille réelle, avec ses roues, sa direction (axe et chasse du X-ADV), son bras
+oscillant, sa fourche dorée et ses feux fixés au carénage ; selle et poignées tombent à 2-3 cm de celles de
+la Manchez. Les véhicules du menu apparaissent propres. Physique, son et position du
 pilote restent ceux de la Manchez (moto de cross) : les pieds du pilote descendent plus bas que le
 plancher du X-ADV. Toutes les limites : [convert/README.md](convert/README.md).
 

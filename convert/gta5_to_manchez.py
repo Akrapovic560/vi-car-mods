@@ -182,10 +182,13 @@ def collect(bike, dz, layout):
             tris = g.tris[g.bones[g.tris[:, 0]] == t_bones]
             xname = bike.names[t_bones]
             host = bike.host_bone(t_bones)
-            if "badges" in shader or "licenseplate" in shader:
+            if "badges" in shader:
                 skipped[shader] += len(tris)
                 continue
             pos_w = layout["lift"](pos, tris, host)
+            if "licenseplate" in shader:   # la Manchez n'a pas de plaque : une plaque nue, acier satine
+                add("body", (DISC, host), pos_w, g.normals, tris)
+                continue
             if "lightsemissive" in shader or "lights" == shader[-6:]:
                 if host == "chassis":   # feux sans os de lumiere : avec les phares
                     host = "headlight_l" if np.mean(pos_w[tris][:, :, 1]) > 0 else "taillight_l"
@@ -202,8 +205,16 @@ def collect(bike, dz, layout):
                 add("paint", (PAINT, host), pos_w, g.normals, tris)
             elif xname == "bodyshell":
                 add("seat", (SEAT, "chassis"), pos_w, g.normals, tris)
+            elif "stopreflector" in tex:   # catadioptres : orange sur la fourche, rouge a l'arriere
+                front = np.mean(pos_w[tris][:, :, 1]) > 0
+                add("glass", ("amber" if front else "red", host), pos_w, g.normals, tris)
+            elif tex == "red":             # bouton rouge du commodo
+                add("glass", ("red", host), pos_w, g.normals, tris)
+            elif "dash" in shader:         # ecran du tableau de bord : noir brillant, comme un ecran eteint
+                add("glass", ("clear", host), pos_w, g.normals, tris)
             else:
-                add("body", (material(tex), host), pos_w, g.normals, tris)
+                mat = material(tex)
+                add("metal" if mat in (CHROME, FORK) else "body", (mat, host), pos_w, g.normals, tris)
 
     # Roues : dessins enfants, poses sur les essieux, a la taille des pneus de la Manchez
     for front in (True, False):
@@ -215,9 +226,10 @@ def collect(bike, dz, layout):
             shader, tex = bike.shader(g.shader)
             p = g.positions * np.array([1.0, k, k]) + centre
             if "tire" in tex or "tyre" in tex:
-                add("tyre", (RUBBER, host), p, g.normals, g.tris)
+                add("body", (RUBBER, host), p, g.normals, g.tris)
             else:
-                add("body", (material(tex), host), p, g.normals, g.tris)
+                mat = material(tex)
+                add("metal" if mat in (CHROME, FORK) else "body", (mat, host), p, g.normals, g.tris)
     if skipped:
         print("laisses de cote (textures non reproductibles) :", dict(skipped))
     return fam
@@ -388,13 +400,20 @@ class Palette:
     def __init__(self, gpu, draws):
         self.gpu, self.draws = gpu, [d for d in draws if d[0] is not None]
         self.samples = host6.materials(gpu, self.draws)
+        self.own = {d[0]: host6.materials(gpu, [d]) for d in self.draws}
 
     def layout(self, vb):
         slots, _ = host6.vb_slots(self.gpu, vb)
         return tuple(sorted((k, st) for k, (o, st) in slots.items()))
 
     def material(self, mat, vb):
+        """Octets d'un materiau pour le dessin `vb` : pris sur un sommet de ce dessin s'il en a (le meme numero
+        de materiau n'a pas le meme rendu d'un dessin a l'autre : en jeu, le caoutchouc du grand dessin donnait
+        du chrome dans le dessin des moyeux), sinon sur un dessin de meme disposition."""
         want = self.layout(vb)
+        for (m, lay), (attrs, n, b) in self.own.get(vb, {}).items():
+            if m == mat:
+                return dict(attrs)
         if (mat, want) in self.samples:
             return dict(self.samples[(mat, want)][0])
         others = [v for (m, lay), v in self.samples.items() if m == mat]
@@ -552,11 +571,11 @@ def merged(fam, names, small=0.0, cell=0.0):
 
 
 # Dessins de la Manchez (VB, IB) par page
-HI = {"body": (0x000000, 0x380010), "tyre": (0x424EA0, 0x4BD1B0), "paint": (0x3EE550, 0x4A1E30),
+HI = {"body": (0x000000, 0x380010), "metal": (0x424EA0, 0x4BD1B0), "paint": (0x3EE550, 0x4A1E30),
       "seat": (0x495960, 0x4CBCF0), "lamp_rear": (0x4ABC00, 0x4D4740), "lamp_front": (0x488510, 0x4CE2E0),
       "drl": (0x4D1F10, 0x4CFC00), "glass": (0x453F70, 0x4C3CD0), "mirror": (0x4D7EF0, 0x4D8CF0)}
 # (VIda ecrit au plus 65535 triangles par dessin)
-HI_BUDGET = {"body": (65000, 64000), "tyre": (4700, 3400), "paint": (7000, 4500), "seat": (1700, 1040),
+HI_BUDGET = {"body": (65000, 64000), "metal": (4700, 3400), "paint": (7000, 4500), "seat": (1700, 1040),
              "lamp_rear": (670, 735), "lamp_front": (1030, 1020), "drl": (142, 148), "glass": (3150, 2460),
              "mirror": (32, 64)}
 MID1 = {"body": (0x000000, 0x22F820), "paint": (0x259E50, 0x29B1C0), "seat": (0x2941C0, 0x2AE730),
@@ -567,6 +586,9 @@ MID2 = {"body": (0x19EA50, 0x27D3C0), "paint": (0x289250, 0x2AF2D0), "seat": (0x
         "lamps": (0x2A7750, 0x2B4700), "glass": (0x297DB0, 0x2B2840)}
 MID2_BUDGET = {"body": (6800, 9800), "paint": (460, 500), "seat": (92, 85), "lamps": (103, 140), "glass": (200, 249)}
 LO = (0x000000, 0x02A480)
+# Sur la Manchez, phare, feu de jour et clignotants avant sont portes par la fourche et tournent avec le
+# guidon ; sur le X-ADV ils sont dans le carenage, fixe. Leur support est rattache au chassis.
+FIXED_TO_BODY = {"headlightcase_l": "chassis"}
 
 
 def attrs_maker(pal, skel):
@@ -583,8 +605,9 @@ def attrs_maker(pal, skel):
                         break
             lamp_samples[host] = got
             return got
-        if kind in ("clear", "red", "glass"):
-            bone = {"clear": "headlight_l_glass", "red": "taillight_l_glass", "glass": "headlight_l_glass"}[kind]
+        if kind in ("clear", "red", "amber", "glass"):
+            bone = {"clear": "headlight_l_glass", "red": "taillight_l_glass", "amber": "indicator_lf_glass",
+                    "glass": "headlight_l_glass"}[kind]
             got = pal.bone(vb, skel.index(bone))
             if got is None:
                 for b in ("headlight_l_glass", "taillight_l_glass", "forks_u_dial_glass", "chassis"):
@@ -601,7 +624,7 @@ def attrs_maker(pal, skel):
 
 def pack_hi(vida, gpu, pal, skel, fam):
     attrs_of = attrs_maker(pal, skel)
-    for name in ("body", "tyre", "paint", "seat"):
+    for name in ("body", "metal", "paint", "seat"):
         pack_family(vida, gpu, pal, skel, fam.get(name), HI[name], *HI_BUDGET[name], f"HI {name}", attrs_of,
                     agg={"body": 4, "paint": 2}.get(name, 5))
     for name in ("lamp_rear", "lamp_front", "drl", "glass", "mirror"):
@@ -611,7 +634,7 @@ def pack_hi(vida, gpu, pal, skel, fam):
 def pack_mid(vida, gpu, pal, skel, fam):
     attrs_of = attrs_maker(pal, skel)
     for plan, budget, label, agg, far in ((MID1, MID1_BUDGET, "MID-1", 6, False), (MID2, MID2_BUDGET, "MID-2", 8, True)):
-        for name, parts in (("body", ["body", "tyre"]), ("paint", ["paint"]), ("seat", ["seat"])):
+        for name, parts in (("body", ["body", "metal"]), ("paint", ["paint"]), ("seat", ["seat"])):
             if far:
                 pack_far(vida, gpu, skel, lambda cell: merged(fam, parts, 0.06, cell), plan[name], *budget[name],
                          f"{label} {name}", attrs_of, agg=agg)
@@ -631,7 +654,7 @@ def pack_lo(vida, gpu, pal, skel, fam):
     _, nt, _ = struct.unpack_from("<3I", gpu, LO[1])
     # loin, une seule teinte par grande famille : peinture et le reste en noir
     far = defaultdict(lambda: ([], [], []))
-    for (mat, bone), mesh in merged(fam, ["body", "tyre", "paint", "seat"], 0.10).items():
+    for (mat, bone), mesh in merged(fam, ["body", "metal", "paint", "seat"], 0.10).items():
         vida.merge_groups(far, {(PAINT if mat == PAINT else BLACK, bone): mesh})
     pack_far(vida, gpu, skel, lambda cell: clustered(far, cell), LO, nt, nv, "LO moto", attrs_of, agg=9)
 
@@ -717,7 +740,11 @@ def main():
 
     print("\n=== squelettes ===")
     targets = skeleton_targets(bike, root, layout, lamp_centres(fam))
+    for name, parent in FIXED_TO_BODY.items():
+        targets.setdefault(root.index(name), root.world(root.index(name)))
     for n, s in skels.items():
+        for name, parent in FIXED_TO_BODY.items():
+            s.reparent(s.index(name), s.index(parent))
         moved = s.set_worlds(targets)
         print(f"  {n} : {len(moved)} os deplaces")
 
