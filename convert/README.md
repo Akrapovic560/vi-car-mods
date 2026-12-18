@@ -27,7 +27,13 @@ liste de tous les packs installés, que lit l'émulateur. `.\install.ps1 -Remove
      dans le carénage quand le guidon tourne. Chaque pièce prend un matériau du jeu d'après sa texture
      (pneus en caoutchouc, fourche dorée, chrome, disques, catadioptres orange et rouges, écran noir
      brillant), pris sur un sommet du même dessin de la Manchez : un même numéro de matériau ne rend pas
-     pareil d'un dessin à l'autre.
+     pareil d'un dessin à l'autre. La bulle a un verre neutre ; chaque optique a le verre de son feu (elle
+     s'éclaire avec lui), les catadioptres gardent leur teinte sans s'allumer.
+   - Finesse : un dessin de GTA VI tient au plus 65 535 sommets pour plus de 400 000 triangles dans le mod.
+     Les triangles jamais vus de l'extérieur (`visibility.py` : la moto regardée de 160 directions, guidon
+     droit et braqué) sont retirés, puis les triangles restants sont répartis par la forme : toutes les
+     pièces simplifiées ensemble disent où ils comptent (pneus, jantes, arêtes du carénage), chaque pièce
+     garde un minimum et les pneus au moins 40 % des leurs.
 2. **Compile VODKA** avec le remplacement de lectures de VIda LARP (`vodka/rpf-patch.diff`).
 3. **Installe** ce `vodka.exe` (l'original est gardé sous `vodka.exe.original`) et le pack.
 

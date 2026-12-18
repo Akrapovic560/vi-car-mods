@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import visibility                         # noqa: E402
 import gta5          # noqa: E402
 import host6         # noqa: E402
 import rpf7          # noqa: E402
@@ -199,7 +200,9 @@ def collect(bike, dz, layout):
             elif "vehglass" in shader:
                 if host == "handlebars_mesh":
                     add("mirror", ("glass", host), pos_w, g.normals, tris)
-                else:
+                elif xname == "windscreen":   # bulle : verre sans feu
+                    add("glass", ("screen", "chassis"), pos_w, g.normals, tris)
+                else:   # optiques ; lens() donne ensuite a chaque optique le verre de son feu
                     add("glass", ("red" if "red" in tex else "clear", "chassis"), pos_w, g.normals, tris)
             elif "paint" in shader:
                 add("paint", (PAINT, host), pos_w, g.normals, tris)
@@ -207,11 +210,11 @@ def collect(bike, dz, layout):
                 add("seat", (SEAT, "chassis"), pos_w, g.normals, tris)
             elif "stopreflector" in tex:   # catadioptres : orange sur la fourche, rouge a l'arriere
                 front = np.mean(pos_w[tris][:, :, 1]) > 0
-                add("glass", ("amber" if front else "red", host), pos_w, g.normals, tris)
+                add("glass", ("amber_unlit" if front else "red_unlit", host), pos_w, g.normals, tris)
             elif tex == "red":             # bouton rouge du commodo
-                add("glass", ("red", host), pos_w, g.normals, tris)
+                add("glass", ("red_unlit", host), pos_w, g.normals, tris)
             elif "dash" in shader:         # ecran du tableau de bord : noir brillant, comme un ecran eteint
-                add("glass", ("clear", host), pos_w, g.normals, tris)
+                add("glass", ("screen", host), pos_w, g.normals, tris)
             else:
                 mat = material(tex)
                 add("metal" if mat in (CHROME, FORK) else "body", (mat, host), pos_w, g.normals, tris)
@@ -248,6 +251,93 @@ def material(tex):
     if "tire" in tex or "tyre" in tex or "rubber" in tex:
         return RUBBER
     return BLACK
+
+
+FRONT_GLASS = {"headlight_l_glass", "drlight_lf_glass", "indicator_lf_glass", "indicator_rf_glass"}
+
+
+def lens(fam, radius=0.09):
+    """Les vitres pres d'un feu de la moto deviennent l'optique de ce feu : verre et os du feu de la Manchez
+    (le verre s'eclaire avec lui). Le reste (bulle) garde un verre sans feu."""
+    centres = {}
+    for family in ("lamp_front", "lamp_rear", "drl"):
+        for (kind, host), (verts, _, tris) in fam.get(family, {}).items():
+            glass = host + "_glass" if host != "brakelight_l" else "taillight_l_glass"
+            p = np.array(verts)[np.array(tris).ravel()]
+            centres.setdefault(glass, []).append(p)
+    if not centres or "glass" not in fam:
+        return
+    names = list(centres)
+    clouds = [np.concatenate(centres[n]) for n in names]
+    out = defaultdict(lambda: ([], [], []))
+    for key, (verts, norms, tris) in fam["glass"].items():
+        V, N, T = np.array(verts), np.array(norms), np.array(tris)
+        if key[0] not in ("clear", "red") or key[1] != "chassis":
+            out[key] = (verts, norms, tris)
+            continue
+        c = V[T].mean(1)
+        # distance au plus proche point d'un feu ; la bulle (haute, sans feu dessous) reste
+        dist = np.stack([np.min(np.linalg.norm(c[:, None] - cl[None, ::max(1, len(cl) // 400)], axis=2), 1)
+                         for cl in clouds])
+        near = dist.argmin(0)
+        ok = dist.min(0) < radius
+        for k in np.unique(np.where(ok, near, -1)):
+            sel = (near == k) & ok if k >= 0 else ~ok
+            sub = (("lens", names[k]) if k >= 0 else key)
+            used, inv = np.unique(T[sel].ravel(), return_inverse=True)
+            gv, gn, gt = out[sub]
+            base = len(gv)
+            gv.extend(map(tuple, V[used]))
+            gn.extend(map(tuple, N[used]))
+            gt.extend(map(tuple, (inv.reshape(-1, 3) + base).tolist()))
+    fam["glass"] = out
+    for key, (_, _, t) in sorted(out.items()):
+        print(f"  vitres {key[0]:7s} {key[1]:20s} {len(t):5d} triangles")
+
+
+STEERED = {"handlebars_mesh", "forks_u", "forks_l_mesh", "bikedisc_f"}
+
+
+def cull_hidden(bike, fam, layout, angle=35.0):
+    """Retire les triangles jamais vus de l'exterieur (voir visibility.py), guidon droit et braque des deux
+    cotes ; les vitres restent toutes (elles ne cachent rien et laissent voir derriere elles)."""
+    steer = bike.bones[bike.names.index("forks_u")].world
+    axis = steer[2, :3] / np.linalg.norm(steer[2, :3])
+    pivot = steer[3, :3] + [0.0, 0.0, layout["dz"]]
+    items, T, opaque, turn = [], [], [], []
+    for family, groups in fam.items():
+        for key, (verts, norms, tris) in groups.items():
+            if not tris:
+                continue
+            tri = np.array(verts)[np.array(tris)]
+            items.append((family, key, len(tri)))
+            T.append(tri)
+            opaque.append(np.full(len(tri), family not in ("glass", "mirror")))
+            turn.append(np.full(len(tri), key[1] in STEERED))
+    T, opaque, turn = np.concatenate(T), np.concatenate(opaque), np.concatenate(turn)
+    poses = [T]
+    for a in (angle, -angle):
+        K = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+        r = np.radians(a)
+        R = np.eye(3) + np.sin(r) * K + (1 - np.cos(r)) * K @ K
+        P = T.copy()
+        P[turn] = (P[turn] - pivot) @ R.T + pivot
+        poses.append(P)
+    seen = visibility.visible(poses, opaque) | ~opaque
+    start, dropped = 0, defaultdict(int)
+    for family, key, n in items:
+        keep = seen[start:start + n]
+        start += n
+        verts, norms, tris = fam[family][key]
+        T_ = np.array(tris)[keep]
+        used, inv = np.unique(T_.ravel(), return_inverse=True)
+        V, N = np.array(verts), np.array(norms)
+        fam[family][key] = (list(map(tuple, V[used])), list(map(tuple, N[used])),
+                            list(map(tuple, inv.reshape(-1, 3).tolist())))
+        dropped[family] += int((~keep).sum())
+    total = sum(n for _, _, n in items)
+    print(f"  triangles caches retires : {sum(dropped.values())} sur {total} "
+          f"({', '.join(f'{f} {n}' for f, n in dropped.items() if n)})")
 
 
 # --- Mise en place : essieux, garde-boue, squelette ---------------------------------------------------------
@@ -446,7 +536,53 @@ class Palette:
                 for s, (o, st) in slots.items() if s in (1, 3, 4, 12, 13, 14, 15)}
 
 
-def pack_family(vida, gpu, pal, skel, groups, slot, tris, verts, label, attrs_of, agg=5, **kw):
+# part minimale des triangles du mod gardee par materiau : la silhouette ronde des pneus se voit d'abord
+KEEP = {RUBBER: 0.40}
+
+
+def allocate(groups, target, agg=4, spacing=8.0, floor=0.35):
+    """Triangles a garder par piece d'un dessin, `target` en tout. Toutes les pieces sont simplifiees ensemble
+    (les effondrements d'aretes les moins couteux d'abord, ou qu'ils soient) : les triangles vont la ou la
+    forme en a besoin (pneus, jantes, aretes du carenage) plutot qu'une meme proportion par piece. Une piece
+    plate (disque de frein) n'y couterait rien et disparaitrait : chacune garde au moins `floor` de sa part
+    proportionnelle. Les pieces sont posees a `spacing` metres les unes des autres pendant le calcul."""
+    import fast_simplification
+    keys = [k for k, g in groups.items() if len(g[2])]
+    total = sum(len(groups[k][2]) for k in keys)
+    if total <= target:
+        return {k: len(groups[k][2]) for k in keys}
+    side = int(np.ceil(len(keys) ** (1 / 3)))
+    pts, fcs, offsets, base = [], [], {}, 0
+    for i, k in enumerate(keys):
+        V = np.array(groups[k][0], dtype=np.float64)
+        T = np.array(groups[k][2], dtype=np.int64)
+        _, first, inv = np.unique(np.round(V * 5000.0).astype(np.int64), axis=0, return_index=True,
+                                  return_inverse=True)
+        F = inv.ravel()[T]
+        F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+        offsets[k] = np.array([i % side, (i // side) % side, i // (side * side)], dtype=np.float64) * spacing
+        pts.append(V[first] + offsets[k])
+        fcs.append(F + base)
+        base += len(first)
+    pts, fcs = np.concatenate(pts).astype(np.float32), np.concatenate(fcs).astype(np.int32)
+    out_p, out_f = fast_simplification.simplify(pts, fcs, target_reduction=1 - target / len(fcs), agg=agg)
+    cell = np.floor((out_p[out_f[:, 0]].astype(np.float64) + spacing / 2) / spacing).astype(np.int64)
+    which = {tuple(np.round(off / spacing).astype(np.int64)): k for k, off in offsets.items()}
+    got = dict.fromkeys(keys, 0)
+    for c, n in zip(*np.unique(cell, axis=0, return_counts=True)):
+        k = which.get(tuple(c))
+        if k is not None:
+            got[k] += int(n)
+    low = {k: min(len(groups[k][2]), max(12, int(floor * target * len(groups[k][2]) / total),
+                                         int(min(KEEP.get(k[0], 0) * len(groups[k][2]), 0.08 * target)))) for k in keys}
+    extra = {k: max(0, got[k] - low[k]) for k in keys}
+    room = target - sum(low.values())
+    scale = min(1.0, room / max(1, sum(extra.values())))
+    caps = {k: low[k] + int(extra[k] * scale) for k in keys}
+    return caps
+
+
+def pack_family(vida, gpu, pal, skel, groups, slot, tris, verts, label, attrs_of, agg=5, presimplify=False, **kw):
     if not groups or not any(len(g[2]) for g in groups.values()):
         print(f"  -- {label:22s} vide")
         return
@@ -459,7 +595,26 @@ def pack_family(vida, gpu, pal, skel, groups, slot, tris, verts, label, attrs_of
 
     default = attrs(next(iter(groups)))
     kw.setdefault("crease_deg", 40.0)
-    vida.pack_fit(gpu, *slot, groups, tris, verts, lambda k: skel.index(k[1]), attrs, default, label, agg=agg, **kw)
+    bone = lambda k: skel.index(k[1])
+    if not presimplify:
+        vida.pack_fit(gpu, *slot, groups, tris, verts, bone, attrs, default, label, agg=agg, **kw)
+        return
+    caps = allocate(groups, int(tris * 0.97), agg=agg)
+    total = sum(len(g[2]) for g in groups.values())
+    moved = sorted(caps, key=lambda k: -(caps[k] / max(1, len(groups[k][2]))))[:3]
+    print(f"     {label}: repartition par la forme, {total} -> {sum(caps.values())} triangles ; les mieux "
+          f"gardees : {', '.join(f'{k[1]} {caps[k]}/{len(groups[k][2])}' for k in moved)}")
+    f = 1.0
+    for _ in range(10):
+        r = vida.simplify_grouped(groups, tris, verts, bone, attrs, agg=agg,
+                                  cap_tris={k: max(12, int(c * f)) for k, c in caps.items()}, **kw)
+        try:
+            vida.pack_slot(gpu, *slot, r[0], r[1], r[2], r[3], default, r[4], label)
+            return
+        except AssertionError as e:
+            print(f"     {label}: {e} ; budget -10 %")
+            f *= 0.9
+    raise SystemExit(f"{label} : ne tient pas dans son dessin")
 
 
 def fit_small(vida, gpu, pal, skel, groups, slot, tris, verts, label, attrs_of, agg=7):
@@ -605,10 +760,23 @@ def attrs_maker(pal, skel):
                         break
             lamp_samples[host] = got
             return got
-        if kind in ("clear", "red", "amber", "glass"):
-            bone = {"clear": "headlight_l_glass", "red": "taillight_l_glass", "amber": "indicator_lf_glass",
-                    "glass": "headlight_l_glass"}[kind]
+        if kind == "lens":   # optique : le verre de ce feu (numero de feu et teinte compris)
+            got = pal.bone(vb, skel.index(host))
+            if got is None:
+                got = pal.bone(vb, skel.index("headlight_l_glass" if host in FRONT_GLASS else "taillight_l_glass"))
+            if got is not None:
+                return got
+            kind = "screen"
+        if kind in ("screen", "clear", "red", "amber", "red_unlit", "amber_unlit", "glass"):
+            # verre sans feu (celui du compteur) pour la bulle ; teintes rouge et orange des feux, que les
+            # catadioptres gardent sans s'allumer (octet 2 du slot 1 : numero du feu, 0xff = aucun)
+            bone = {"screen": "forks_u_dial_glass", "clear": "headlight_l_glass", "red": "taillight_l_glass",
+                    "amber": "indicator_lf_glass", "red_unlit": "taillight_l_glass",
+                    "amber_unlit": "indicator_lf_glass", "glass": "headlight_l_glass"}[kind]
             got = pal.bone(vb, skel.index(bone))
+            if got is not None and kind.endswith("_unlit") and 1 in got:
+                got = dict(got)
+                got[1] = got[1][:2] + b"\xff" + got[1][3:]
             if got is None:
                 for b in ("headlight_l_glass", "taillight_l_glass", "forks_u_dial_glass", "chassis"):
                     got = pal.bone(vb, skel.index(b))
@@ -626,7 +794,7 @@ def pack_hi(vida, gpu, pal, skel, fam):
     attrs_of = attrs_maker(pal, skel)
     for name in ("body", "metal", "paint", "seat"):
         pack_family(vida, gpu, pal, skel, fam.get(name), HI[name], *HI_BUDGET[name], f"HI {name}", attrs_of,
-                    agg={"body": 4, "paint": 2}.get(name, 5))
+                    agg={"body": 4, "paint": 2}.get(name, 5), presimplify=True)
     for name in ("lamp_rear", "lamp_front", "drl", "glass", "mirror"):
         fit_small(vida, gpu, pal, skel, fam.get(name), HI[name], *HI_BUDGET[name], f"HI {name}", attrs_of)
 
@@ -640,7 +808,7 @@ def pack_mid(vida, gpu, pal, skel, fam):
                          f"{label} {name}", attrs_of, agg=agg)
             else:
                 pack_family(vida, gpu, pal, skel, merged(fam, parts, 0.02), plan[name], *budget[name],
-                            f"{label} {name}", attrs_of, agg=agg)
+                            f"{label} {name}", attrs_of, agg=agg, presimplify=True)
         fit_small(vida, gpu, pal, skel, merged(fam, ["lamp_front", "lamp_rear", "drl"]), plan["lamps"],
                   *budget["lamps"], f"{label} feux", attrs_of, agg=9)
         fit_small(vida, gpu, pal, skel, merged(fam, ["glass"]), plan["glass"], *budget["glass"], f"{label} vitres",
@@ -724,6 +892,8 @@ def main():
     # selle passager : la moto (os a 5 cm de la selle) contre la Manchez (os a 1 cm) ; on garde l'ecart de selle
     layout["seat_r_dz"] = 0.0 if seat_r is None else max(0.0, (seat_r - 0.05) - (root.world(root.index("seat_r"))[3, 2] - 0.013))
     fam = collect(bike, layout["dz"], layout)
+    lens(fam)
+    cull_hidden(bike, fam, layout)
     for n_, lo_, hi_ in layout["lifted"]:
         print(f"  garde-boue : morceau de {n_} sommets remonte (autour de l'essieu {lo_} .. {hi_})")
     for f, groups in fam.items():
