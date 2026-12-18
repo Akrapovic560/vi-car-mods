@@ -64,7 +64,7 @@ def triangles(ib):
 COLOURS = {"lamp_rear": (230, 30, 30), "lamp_front": (255, 245, 190), "drl": (255, 255, 255),
            "glass": (150, 200, 225), "mirror": (150, 200, 225)}
 # dessins opaques : couleur de demonstration par numero de materiau (slot 1)
-MATERIALS = {bike.PAINT: (200, 200, 205), bike.BLACK: (45, 45, 50), bike.RUBBER: (18, 18, 18),
+MATERIALS = {bike.PAINT: (200, 200, 205), bike.BLACK: (45, 45, 50),
              bike.GUNMETAL: (95, 95, 100), bike.CHROME: (200, 200, 210), bike.DISC: (150, 150, 150),
              bike.FORK: (205, 160, 60), bike.SEAT: (95, 60, 40)}
 

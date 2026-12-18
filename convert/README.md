@@ -25,7 +25,7 @@ liste de tous les packs installés, que lit l'émulateur. `.\install.ps1 -Remove
      (`host6.py` modifie les trois copies du squelette), et remplit les trois niveaux de détail.
      Phare, feu de jour et clignotants avant sont rattachés au châssis : comme sur le X-ADV, ils restent
      dans le carénage quand le guidon tourne. Chaque pièce prend un matériau du jeu d'après sa texture
-     (pneus en caoutchouc, fourche dorée, chrome, disques, catadioptres orange et rouges, écran noir
+     (pneus en noir mat : le « caoutchouc » du jeu brille comme du chrome sur la Manchez ; fourche dorée, chrome, disques, catadioptres orange et rouges, écran noir
      brillant), pris sur un sommet du même dessin de la Manchez : un même numéro de matériau ne rend pas
      pareil d'un dessin à l'autre. La bulle a un verre neutre ; chaque optique a le verre de son feu (elle
      s'éclaire avec lui), les catadioptres gardent leur teinte sans s'allumer.

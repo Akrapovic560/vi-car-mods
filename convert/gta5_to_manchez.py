@@ -43,6 +43,9 @@ HOST_TYRE = (0.331, 0.321)
 # Materiaux de GTA VI : bibliotheque commune a tous les vehicules (ids de VIda-R34 pour l'Elegy, retrouves
 # sur la Manchez aux memes usages)
 PAINT, BLACK, RUBBER, GUNMETAL, CHROME, DISC, FORK, SEAT = 0x00, 0x09, 0x0C, 0x1E, 0x1F, 0x21, 0xA3, 0x2E
+# Pneus : en jeu, le 0x0C (caoutchouc selon VIda) rend brillant comme du chrome sur la Manchez, dans
+# n'importe quel dessin ; le noir mat 0x09 de la carrosserie rend bien. Cle a part : KEEP les vise seuls.
+TYRE, TYRE_MATERIAL = "tyre", BLACK
 
 # Os de la moto GTA V -> os de la Manchez (sinon le chassis)
 BONES = {
@@ -229,7 +232,7 @@ def collect(bike, dz, layout):
             shader, tex = bike.shader(g.shader)
             p = g.positions * np.array([1.0, k, k]) + centre
             if "tire" in tex or "tyre" in tex:
-                add("body", (RUBBER, host), p, g.normals, g.tris)
+                add("body", (TYRE, host), p, g.normals, g.tris)
             else:
                 mat = material(tex)
                 add("metal" if mat in (CHROME, FORK) else "body", (mat, host), p, g.normals, g.tris)
@@ -249,7 +252,7 @@ def material(tex):
     if tex in ("grey", "gray", "mid_gray", "mid_grey"):
         return GUNMETAL
     if "tire" in tex or "tyre" in tex or "rubber" in tex:
-        return RUBBER
+        return BLACK
     return BLACK
 
 
@@ -537,7 +540,7 @@ class Palette:
 
 
 # part minimale des triangles du mod gardee par materiau : la silhouette ronde des pneus se voit d'abord
-KEEP = {RUBBER: 0.40}
+KEEP = {TYRE: 0.40}
 
 
 def allocate(groups, target, agg=4, spacing=8.0, floor=0.35):
@@ -785,7 +788,7 @@ def attrs_maker(pal, skel):
             if got is None:
                 got = pal.material(0xFF, vb)
             return got
-        return pal.material(kind, vb)
+        return pal.material(TYRE_MATERIAL if kind == TYRE else kind, vb)
 
     return attrs_of
 
